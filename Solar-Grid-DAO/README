@@ -1,0 +1,372 @@
+# Solar Energy Collective DAO
+
+## Overview
+
+The Solar Energy Collective DAO is a decentralized autonomous organization smart contract built on the Stacks blockchain that enables communities to collectively invest in, govern, and benefit from distributed solar energy infrastructure through transparent democratic decision-making and shared ownership models.
+
+## Features
+
+### Core Functionality
+
+- **Membership Management**: Join the DAO by contributing STX tokens and gain voting power proportional to contributions
+- **Democratic Governance**: Create and vote on proposals with weighted voting based on stake
+- **Solar Project Registry**: Register and track renewable energy projects with detailed metadata
+- **Treasury Management**: Automated fund distribution based on approved proposals
+- **Energy Monitoring**: Record and track energy production from completed solar installations
+- **Administrative Controls**: Emergency functions for member status management
+
+## Smart Contract Architecture
+
+### Constants
+
+#### Error Codes
+- `ERR-UNAUTHORIZED-ACCESS (100)`: Unauthorized operation attempt
+- `ERR-MEMBERSHIP-REQUIRED (101)`: Action requires active membership
+- `ERR-INSUFFICIENT-BALANCE (102)`: Insufficient STX balance
+- `ERR-PROPOSAL-NOT-EXISTS (103)`: Proposal ID does not exist
+- `ERR-VOTING-PERIOD-ENDED (104)`: Voting period has concluded
+- `ERR-DUPLICATE-VOTE-ATTEMPT (105)`: Member already voted
+- `ERR-PROPOSAL-EXECUTION-FAILED (106)`: Proposal execution error
+- `ERR-INVALID-AMOUNT-PROVIDED (107)`: Invalid amount parameter
+- `ERR-PROJECT-NOT-EXISTS (108)`: Project ID does not exist
+- `ERR-INVALID-PROJECT-STATUS (109)`: Invalid project status
+- `ERR-VOTING-STILL-ACTIVE (110)`: Voting period still ongoing
+- `ERR-MEMBER-ALREADY-EXISTS (111)`: Member already registered
+- `ERR-EMPTY-PROPOSAL-TITLE (112)`: Proposal title cannot be empty
+- `ERR-EMPTY-PROPOSAL-DESCRIPTION (113)`: Proposal description cannot be empty
+- `ERR-PROPOSAL-ALREADY-EXECUTED (114)`: Proposal already executed
+- `ERR-EMPTY-PROJECT-NAME (115)`: Project name cannot be empty
+- `ERR-INVALID-FUNDING-REQUEST (116)`: Funding request out of bounds
+- `ERR-INVALID-CATEGORY-TYPE (117)`: Invalid proposal category
+- `ERR-INVALID-LOCATION (118)`: Invalid project location
+- `ERR-INVALID-PROJECT-ID (119)`: Invalid project identifier
+
+#### Configuration
+- **Minimum Contribution**: 1 STX (1,000,000 microSTX)
+- **Voting Duration**: 144 blocks (~24 hours)
+- **Base Voting Power**: 1 vote
+- **Voting Multiplier**: 1 vote per STX contributed
+- **Max Funding Request**: 100,000 STX per proposal
+- **Max Project Capacity**: 1,000,000 kW
+- **Max Project Cost**: 1,000,000 STX
+
+## Data Structures
+
+### DAO Members
+```clarity
+{
+  total-contribution-ustx: uint,
+  membership-start-block-height: uint,
+  voting-power-amount: uint,
+  is-active-member: bool
+}
+```
+
+### DAO Proposals
+```clarity
+{
+  creator-address: principal,
+  title-text: string-utf8,
+  description-text: string-utf8,
+  funding-amount-requested-ustx: uint,
+  linked-project-id: optional uint,
+  category-name: string-utf8,
+  yes-votes-count: uint,
+  no-votes-count: uint,
+  voting-start-block-height: uint,
+  voting-end-block-height: uint,
+  is-executed: bool,
+  is-approved: bool
+}
+```
+
+### Solar Projects
+```clarity
+{
+  name-text: string-utf8,
+  location-text: string-utf8,
+  capacity-kw: uint,
+  estimated-cost-ustx: uint,
+  actual-cost-ustx: uint,
+  status-text: string-utf8,
+  contractor-address: optional principal,
+  completion-block-height: optional uint,
+  total-energy-produced-kwh: uint
+}
+```
+
+## Public Functions
+
+### Membership Functions
+
+#### `join-dao-as-member()`
+Join the DAO by transferring your STX balance to the treasury.
+
+**Requirements**:
+- Balance must be ≥ 1 STX
+- Cannot already be a member
+
+**Returns**: `(ok true)`
+
+#### `contribute-additional-funds(additional-amount-ustx)`
+Increase your contribution and voting power.
+
+**Parameters**:
+- `additional-amount-ustx`: Amount to contribute in microSTX
+
+**Requirements**:
+- Must be an active member
+- Must have sufficient balance
+
+**Returns**: `(ok true)`
+
+### Proposal Functions
+
+#### `create-proposal(title-text, description-text, funding-requested-ustx, category-text, optional-project-id)`
+Submit a new governance proposal.
+
+**Parameters**:
+- `title-text`: Proposal title (max 100 chars)
+- `description-text`: Detailed description (max 500 chars)
+- `funding-requested-ustx`: Funding amount requested
+- `category-text`: Proposal category (funding, governance, technical, etc.)
+- `optional-project-id`: Optional linked project ID
+
+**Requirements**:
+- Must be an active member
+- Title and description cannot be empty
+- Funding must be within limits
+- Valid category type
+
+**Returns**: `(ok proposal-id)`
+
+**Valid Categories**:
+- `funding`
+- `governance`
+- `technical`
+- `infrastructure`
+- `maintenance`
+- `expansion`
+- `community`
+- `research`
+
+#### `vote-on-proposal(proposal-id, vote-yes)`
+Cast your vote on an active proposal.
+
+**Parameters**:
+- `proposal-id`: ID of the proposal
+- `vote-yes`: true for yes, false for no
+
+**Requirements**:
+- Must be an active member
+- Voting period must be active
+- Cannot vote twice
+
+**Returns**: `(ok true)`
+
+#### `execute-proposal(proposal-id)`
+Execute a proposal after voting concludes.
+
+**Parameters**:
+- `proposal-id`: ID of the proposal
+
+**Requirements**:
+- Voting period must be ended
+- Cannot already be executed
+- Treasury must have sufficient funds (if funding approved)
+
+**Returns**: `(ok approval-status)`
+
+### Project Functions
+
+#### `register-solar-project(project-name-text, location-text, capacity-kw, estimated-cost-ustx)`
+Register a new solar energy project.
+
+**Parameters**:
+- `project-name-text`: Project name
+- `location-text`: Installation location
+- `capacity-kw`: Generation capacity in kilowatts
+- `estimated-cost-ustx`: Estimated cost in microSTX
+
+**Requirements**:
+- Must be an active member
+- Valid project parameters
+
+**Returns**: `(ok project-id)`
+
+#### `update-project-status(project-id, new-status-text, optional-contractor-address, actual-cost-ustx)`
+Update project status and details (Admin only).
+
+**Parameters**:
+- `project-id`: Project identifier
+- `new-status-text`: New status (proposed, active, completed, etc.)
+- `optional-contractor-address`: Assigned contractor
+- `actual-cost-ustx`: Actual project cost
+
+**Requirements**:
+- Must be contract owner
+- Valid project ID
+
+**Returns**: `(ok true)`
+
+### Energy Monitoring Functions
+
+#### `record-energy-production(project-id, energy-produced-kwh)`
+Log energy production for a completed project.
+
+**Parameters**:
+- `project-id`: Project identifier
+- `energy-produced-kwh`: Energy produced in kilowatt-hours
+
+**Requirements**:
+- Must be an active member
+- Project status must be "completed"
+- Energy amount must be positive
+
+**Returns**: `(ok true)`
+
+### Administrative Functions
+
+#### `toggle-member-status(target-member-address)`
+Toggle a member's active status (Emergency function).
+
+**Parameters**:
+- `target-member-address`: Member's principal address
+
+**Requirements**:
+- Must be contract owner
+- Member must exist
+
+**Returns**: `(ok new-status)`
+
+#### `remove-inactive-member(target-member-address)`
+Remove an inactive member from the DAO.
+
+**Parameters**:
+- `target-member-address`: Member's principal address
+
+**Requirements**:
+- Must be contract owner
+- Member must be inactive
+
+**Returns**: `(ok true)`
+
+## Read-Only Functions
+
+### `get-member-profile(member-address)`
+Retrieve member information.
+
+**Returns**: Member data or none
+
+### `get-proposal-details(proposal-id)`
+Get detailed proposal information.
+
+**Returns**: Proposal data or none
+
+### `get-project-information(project-id)`
+Fetch solar project details.
+
+**Returns**: Project data or none
+
+### `get-vote-record(proposal-id, member-address)`
+Get voting record for a specific proposal and member.
+
+**Returns**: Vote record or none
+
+### `get-dao-statistics()`
+Get comprehensive DAO statistics.
+
+**Returns**:
+```clarity
+{
+  active-members-count: uint,
+  treasury-balance-ustx: uint,
+  next-proposal-id: uint,
+  next-project-id: uint
+}
+```
+
+### `get-contract-configuration()`
+Get contract metadata and configuration.
+
+**Returns**: Configuration object with all constants
+
+### `calculate-voting-power(contribution-amount-ustx)`
+Calculate voting power for a given contribution amount.
+
+**Returns**: Voting power amount
+
+### `is-proposal-voting-active(proposal-id)`
+Check if proposal voting is currently active.
+
+**Returns**: true/false
+
+### `is-member-active(member-address)`
+Verify if a member is active.
+
+**Returns**: true/false
+
+## Usage Examples
+
+### Joining the DAO
+
+```clarity
+;; Join with your current STX balance
+(contract-call? .Solar-DAO join-dao-as-member)
+```
+
+### Creating a Proposal
+
+```clarity
+;; Create a funding proposal for a new solar project
+(contract-call? .Solar-DAO create-proposal
+  u"Solar Panel Installation - Community Center"
+  u"Install 50kW solar panel system on community center roof to provide clean energy and reduce electricity costs"
+  u50000000000 ;; 50,000 STX
+  u"funding"
+  (some u1) ;; Linked to project #1
+)
+```
+
+### Voting on a Proposal
+
+```clarity
+;; Vote yes on proposal #1
+(contract-call? .Solar-DAO vote-on-proposal u1 true)
+```
+
+### Registering a Solar Project
+
+```clarity
+;; Register a new solar installation project
+(contract-call? .Solar-DAO register-solar-project
+  u"Downtown Solar Farm"
+  u"123 Main Street, Solar City, SC 12345"
+  u100000 ;; 100kW capacity
+  u75000000000 ;; 75,000 STX estimated cost
+)
+```
+
+### Recording Energy Production
+
+```clarity
+;; Log 5000 kWh of energy produced by project #1
+(contract-call? .Solar-DAO record-energy-production u1 u5000)
+```
+
+## Governance Flow
+
+1. **Member Joins**: Users contribute STX and become members
+2. **Proposal Creation**: Members submit proposals for projects, funding, or governance
+3. **Voting Period**: Members vote during 144-block window (~24 hours)
+4. **Proposal Execution**: After voting ends, anyone can execute the proposal
+5. **Fund Distribution**: If approved and funding requested, STX is transferred automatically
+6. **Project Tracking**: Projects are monitored and energy production is logged
+
+## Security Features
+
+- **Input Validation**: Comprehensive validation for all user inputs
+- **Access Control**: Administrative functions restricted to contract owner
+- **Duplicate Vote Prevention**: Members cannot vote twice on same proposal
+- **Safe Math**: All arithmetic operations use built-in Clarity safety
+- **Status Checks**: Multiple status validations prevent invalid state transitions
